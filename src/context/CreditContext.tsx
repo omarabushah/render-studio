@@ -15,6 +15,7 @@ import {
   type CreditState,
   type SubscriptionTier,
   CREDIT_COSTS,
+  SUBSCRIPTION_TIERS,
 } from '@/types';
 import { getCreditPoolLimit } from '@/lib/subscriptions';
 import type { ConsumeResult } from '@/types';
@@ -144,13 +145,25 @@ async function fetchServerBilling(
   }
 }
 
+/**
+ * Guard against a server response carrying a tier the client doesn't know
+ * (e.g. a casing mismatch). Components index TIER_CONFIGS by tier, so an
+ * unknown value would crash every page; fall back to the free tier instead.
+ */
+function normalizeTier(tier: unknown): SubscriptionTier {
+  return typeof tier === 'string' &&
+    (SUBSCRIPTION_TIERS as readonly string[]).includes(tier)
+    ? (tier as SubscriptionTier)
+    : 'free';
+}
+
 function applyBillingToState(
   billing: ServerBillingStatus,
   dispatch: React.Dispatch<Action>,
 ): void {
   dispatch({
     type: 'SET_TIER',
-    tier: billing.tier,
+    tier: normalizeTier(billing.tier),
     consumed: billing.consumed ?? 0,
     lastRefillTimestamp: billing.lastRefillTimestamp ?? Date.now(),
   });

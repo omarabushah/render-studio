@@ -1,57 +1,30 @@
 import { NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth/next';
-import { authOptions } from '@/lib/auth/auth-options';
-import { prisma } from '@/lib/prisma';
+import { getUserId } from '@/lib/auth/session';
+import { applyRollingRefillPersisted } from '@/lib/billing/free-tier';
+import { billingRecordToStatus } from '@/lib/billing/grant-tier';
 
-// Returned whenever the real values cannot be determined.
-const FALLBACK = { tier: 'Free', credits: 0 } as const;
+export const runtime = 'nodejs';
 
+/**
+ * Current billing status for the signed-in user.
+ *
+ * Returns the same shape as /api/billing/sync and /api/credits/consume
+ * (`billingRecordToStatus`), which CreditContext consumes directly. A
+ * brand-new user gets a free-tier billing account provisioned here, and the
+ * free-tier rolling refill is applied, so the client always sees an
+ * authoritative balance.
+ */
 export async function GET() {
+  const userId = await getUserId();
+  if (!userId) {
+    return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
+  }
+
   try {
-    // ── Auth check ───────────────────────────────────────────────────────
-    const session = await getServerSession(authOptions);
-
-    if (!session?.user?.email) {
-      return NextResponse.json(FALLBACK, { status: 401 });
-    }
-
-    // ── DB lookup ────────────────────────────────────────────────────────
-    // Join User → BillingAccount via the `billing` relation.
-    // Only fetch the three columns needed to compute tier + remaining credits.
-    //
-    //  Schema (BillingAccount):
-    //    tier             String          — subscription tier name
-    //    creditsPoolLimit Int @default(0) — total credits allocated for the period
-    //    consumed         Int @default(0) — credits spent so far
-    //
-    //  Remaining balance = creditsPoolLimit - consumed
-    const user = await prisma.user.findUnique({
-      where: { email: session.user.email },
-      select: {
-        billing: {
-          select: {
-            tier: true,
-            creditsPoolLimit: true,
-            consumed: true,
-          },
-        },
-      },
-    });
-
-    // No user row or no billing account yet (e.g. brand-new sign-up) → fallback
-    if (!user?.billing) {
-      return NextResponse.json(FALLBACK);
-    }
-
-    const { tier, creditsPoolLimit, consumed } = user.billing;
-
-    return NextResponse.json({
-      tier: tier ?? 'Free',
-      credits: Math.max(0, (creditsPoolLimit ?? 0) - (consumed ?? 0)),
-    });
+    const record = await applyRollingRefillPersisted(userId);
+    return NextResponse.json(billingRecordToStatus(record));
   } catch (err) {
     console.error('[api/billing/status]', err);
-    // Return the safe fallback so callers always get a parseable response.
-    return NextResponse.json(FALLBACK, { status: 500 });
+    return NextResponse.json({ error: 'Billing status unavailable' }, { status: 500 });
   }
 }
