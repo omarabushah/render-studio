@@ -6,6 +6,18 @@
 
 ---
 
+## Visual Preview
+
+**Render Studio workspace.** Project DNA presets (material palette, lighting, camera angle), the creativity slider and live credit balance sit beside the HD render canvas.
+
+![Render Studio workspace showing Project DNA presets, creativity slider and an HD top-down interior render](docs/images/studio-workspace.jpeg)
+
+**Presentation board export.** The finished render is staged with a project title, architect name and DNA material palette before the server composes the board PNG.
+
+![Export Presentation Board dialog with render preview and project title, architect and material palette fields](docs/images/presentation-board.jpeg)
+
+---
+
 ## Highlights
 
 | | |
