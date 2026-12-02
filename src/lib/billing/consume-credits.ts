@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { CREDIT_COSTS, type CreditAction } from '@/types';
 import { prisma } from '@/lib/db';
 import { hasActiveSubscriptionAccess } from './access';
@@ -15,6 +16,9 @@ export interface ServerConsumeResult {
   error?: ServerConsumeError;
 }
 
+/** Free-form context stored on the CreditTransaction ledger row. */
+export type CreditLedgerMetadata = Record<string, unknown>;
+
 function hasCreditsAccess(record: BillingUserRecord): boolean {
   if (record.tier === 'free') return true;
   return hasActiveSubscriptionAccess(record);
@@ -31,19 +35,22 @@ function hasCreditsAccess(record: BillingUserRecord): boolean {
  *     • Do a fast pre-flight check — bail early if credits are clearly insufficient.
  *     These ops are slow / conditional and must NOT hold a lock.
  *
- *   Phase 2 — INSIDE a short transaction (1–2 DB round trips, ~2 ms):
- *     • Re-read the latest row with an implicit row lock.
- *     • Re-check the balance against the live DB value (guards concurrent debits).
- *     • Atomically deduct the cost and commit.
- *     The transaction holds a connection for milliseconds, not the full AI call duration.
+ *   Phase 2 — ONE conditional UPDATE (single round trip):
+ *     • `SET consumed = consumed + cost WHERE consumed + cost <= creditsPoolLimit`.
+ *     • The check and the debit are a single atomic statement, so concurrent
+ *       requests serialize on the row and can never overspend the pool.
+ *     The row lock lives for one statement, never for the AI call duration.
+ *     • The same statement appends a `credit_transactions` ledger row (positive
+ *       `cost`) via a data-modifying CTE, so a debit can never commit without
+ *       its audit entry, or vice versa.
  *
- * Separating the phases eliminates the "Unable to start a transaction in the given time"
- * error caused by connection pool exhaustion when account provisioning or refill logic
- * was included inside the critical section.
+ * Keeping provisioning/refill outside the critical section avoids connection
+ * pool exhaustion ("Unable to start a transaction in the given time").
  */
 export async function consumeCreditsServer(
   userId: string,
   action: CreditAction,
+  metadata?: CreditLedgerMetadata,
 ): Promise<ServerConsumeResult> {
   const cost = CREDIT_COSTS[action];
 
@@ -82,87 +89,92 @@ export async function consumeCreditsServer(
     };
   }
 
-  // ── Phase 2: Atomic check-and-deduct (transaction, 2 ops, ~2 ms) ──────────
-  // Re-read inside the transaction so that any concurrent debit committed
-  // between Phase 1 and now is reflected before we write.
-  const txResult = await prisma.$transaction(
-    async (tx) => {
-      const row = await tx.billingAccount.findUnique({ where: { userId } });
+  // ── Phase 2: Atomic check-and-deduct (single conditional UPDATE) ───────
+  // The balance check and the debit happen in ONE statement. PostgreSQL takes
+  // the row lock for the UPDATE and re-evaluates the WHERE clause against the
+  // latest committed row, so concurrent debits serialize and can never push
+  // `consumed` past `creditsPoolLimit`. Zero rows updated ⇒ insufficient credits.
+  const ledgerMetadata = JSON.stringify({ kind: 'debit', ...metadata });
+  const debited = await prisma.$queryRaw<
+    Array<{ consumed: number; creditsPoolLimit: number }>
+  >`
+    WITH debited AS (
+      UPDATE "billing_accounts"
+      SET "consumed" = "consumed" + ${cost}, "updatedAt" = NOW()
+      WHERE "userId" = ${userId}
+        AND "consumed" + ${cost} <= "creditsPoolLimit"
+      RETURNING "id", "consumed", "creditsPoolLimit"
+    ),
+    ledger AS (
+      INSERT INTO "credit_transactions" ("id", "accountId", "action", "cost", "metadata", "createdAt")
+      SELECT ${randomUUID()}, "id", ${action}, ${cost}, ${ledgerMetadata}::jsonb, NOW()
+      FROM debited
+    )
+    SELECT "consumed", "creditsPoolLimit" FROM debited
+  `;
 
-      if (!row) {
-        return { success: false as const, error: 'insufficient_credits' as const };
-      }
-
-      const liveConsumed = row.consumed;
-      const liveLimit = row.creditsPoolLimit;
-
-      if (liveConsumed + cost > liveLimit) {
-        return {
-          success: false as const,
-          remainingBalance: Math.max(0, liveLimit - liveConsumed),
-          consumed: liveConsumed,
-          monthlyLimit: liveLimit,
-          error: 'insufficient_credits' as const,
-        };
-      }
-
-      const newConsumed = liveConsumed + cost;
-      await tx.billingAccount.update({
-        where: { userId },
-        data: { consumed: newConsumed },
-      });
-
-      return {
-        success: true as const,
-        remainingBalance: Math.max(0, liveLimit - newConsumed),
-        consumed: newConsumed,
-        monthlyLimit: liveLimit,
-      };
-    },
-    // Tight timeouts: fail fast rather than queue indefinitely.
-    // maxWait  — how long to wait for a free connection from the pool.
-    // timeout  — max duration of the transaction itself once a connection is acquired.
-    { maxWait: 3_000, timeout: 5_000 },
-  );
-
-  if (!txResult.success) {
+  const row = debited[0];
+  if (!row) {
+    // Report the live balance that caused the rejection.
+    const live = await prisma.billingAccount.findUnique({
+      where: { userId },
+      select: { consumed: true, creditsPoolLimit: true },
+    });
+    const consumed = live?.consumed ?? record.consumed;
+    const monthlyLimit = live?.creditsPoolLimit ?? record.creditsPoolLimit;
     return {
       success: false,
-      remainingBalance: txResult.remainingBalance ?? Math.max(0, record.creditsPoolLimit - record.consumed),
-      consumed: txResult.consumed ?? record.consumed,
-      monthlyLimit: txResult.monthlyLimit ?? record.creditsPoolLimit,
-      error: txResult.error,
+      remainingBalance: Math.max(0, monthlyLimit - consumed),
+      consumed,
+      monthlyLimit,
+      error: 'insufficient_credits',
     };
   }
 
-  return txResult;
+  return {
+    success: true,
+    remainingBalance: Math.max(0, row.creditsPoolLimit - row.consumed),
+    consumed: row.consumed,
+    monthlyLimit: row.creditsPoolLimit,
+  };
 }
 
 /**
  * Refund a previously-debited credit cost.
  *
- * A full read-modify-write transaction is not needed here — a single atomic
- * UPDATE with a GREATEST(0, ...) floor is sufficient. This keeps the
- * connection pool free for incoming render requests.
+ * One atomic statement:
+ *   1. `prev` locks the billing row (FOR UPDATE) and captures `consumed`.
+ *   2. `refunded` decrements it, floored at 0 by GREATEST (e.g. if a period
+ *      refill reset `consumed` between debit and refund).
+ *   3. A ledger row records the amount ACTUALLY returned as a negative `cost`,
+ *      with the requested amount in metadata.
+ * Concurrent debits/refunds serialize on the row lock and can't overwrite
+ * each other.
  */
 export async function refundCreditsServer(
   userId: string,
   action: CreditAction,
+  metadata?: CreditLedgerMetadata,
 ): Promise<void> {
   const cost = CREDIT_COSTS[action];
+  const ledgerMetadata = JSON.stringify({ kind: 'refund', requested: cost, ...metadata });
 
-  // Read the current consumed value so we can apply the Math.max(0) floor.
-  // A slight race here is acceptable: we are increasing the balance (good for
-  // the user) and the worst case is a minor over-refund on simultaneous calls.
-  const row = await prisma.billingAccount.findUnique({
-    where: { userId },
-    select: { consumed: true },
-  });
-
-  if (!row) return;
-
-  await prisma.billingAccount.update({
-    where: { userId },
-    data: { consumed: Math.max(0, row.consumed - cost) },
-  });
+  await prisma.$executeRaw`
+    WITH prev AS (
+      SELECT "id", "consumed"
+      FROM "billing_accounts"
+      WHERE "userId" = ${userId}
+      FOR UPDATE
+    ),
+    refunded AS (
+      UPDATE "billing_accounts" AS b
+      SET "consumed" = GREATEST(0, b."consumed" - ${cost}), "updatedAt" = NOW()
+      FROM prev
+      WHERE b."id" = prev."id"
+      RETURNING b."id", prev."consumed" - b."consumed" AS "amount"
+    )
+    INSERT INTO "credit_transactions" ("id", "accountId", "action", "cost", "metadata", "createdAt")
+    SELECT ${randomUUID()}, "id", ${action}, -"amount", ${ledgerMetadata}::jsonb, NOW()
+    FROM refunded
+  `;
 }

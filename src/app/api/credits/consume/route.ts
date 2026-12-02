@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invalid credit action' }, { status: 400 });
   }
 
-  const result = await consumeCreditsServer(userId, action);
+  const result = await consumeCreditsServer(userId, action, { source: 'api' });
 
   if (!result.success) {
     return NextResponse.json(

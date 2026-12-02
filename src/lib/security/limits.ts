@@ -19,6 +19,8 @@ export const RATE_LIMITS = {
   paypalCapture: { windowMs: 15 * 60_000, maxRequests: 15 },
   /** Authenticated webhook flood guard (per IP) */
   webhook: { windowMs: 60_000, maxRequests: 120 },
+  /** Presentation board export (remote fetch + sharp compositing) */
+  exportBoard: { windowMs: 60 * 60_000, maxRequests: 30 },
   /** Vision analysis of uploaded structural guide */
   analyze: { windowMs: 60 * 60_000, maxRequests: 20 },
 } as const satisfies Record<string, RateLimitConfig>;

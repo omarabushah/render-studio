@@ -241,9 +241,8 @@ export function validateRenderImage(image: unknown): File {
 /**
  * Three-phase render pipeline:
  *
- *   Phase 1 — CREDIT DEDUCTION (database transaction, ~2 ms)
- *     The transaction acquires a row lock, checks the balance, debits the cost,
- *     and commits. No AI network call is made while the lock is held.
+ *   Phase 1 — CREDIT DEDUCTION (one conditional UPDATE)
+ *     A single atomic statement checks the balance and debits the cost. No AI network call is made while the lock is held.
  *     If credits are insufficient the pipeline aborts here — no Replicate call
  *     is made and no credits are consumed.
  *
@@ -254,7 +253,7 @@ export function validateRenderImage(image: unknown): File {
  *   Phase 3 — PERSIST RESULT / REFUND
  *     On success: save a succeeded RenderHistory row.
  *     On failure: atomically refund the debited credits, then save a failed row.
- *     The refund is a single UPDATE with no transaction — fast and lock-free.
+ *     The refund is a single atomic UPDATE (GREATEST(0, consumed - cost)).
  */
 export async function runRenderPipeline(
   userId: string,
@@ -264,7 +263,9 @@ export async function runRenderPipeline(
   const creditsCost = CREDIT_COSTS[creditAction];
 
   // ── Phase 1: Check-and-Deduct (transaction commits before any AI call) ────
-  const debit = await consumeCreditsServer(userId, creditAction);
+  const debit = await consumeCreditsServer(userId, creditAction, {
+    source: 'render_pipeline',
+  });
   if (!debit.success) {
     throw new RenderPipelineError(
       'Insufficient credits for this render.',
@@ -355,8 +356,12 @@ export async function runRenderPipeline(
     };
   } catch (err) {
     // ── Phase 3b: Refund + persist failure ────────────────────────────────
-    // refundCreditsServer is a single lock-free UPDATE — no transaction needed.
-    await refundCreditsServer(userId, creditAction).catch((refundErr) => {
+    // refundCreditsServer is a single atomic UPDATE — no transaction needed.
+    await refundCreditsServer(userId, creditAction, {
+      source: 'render_pipeline',
+      reason: 'generation_failed',
+      predictionId: err instanceof ReplicateRunError ? (err.predictionId ?? null) : null,
+    }).catch((refundErr) => {
       console.error('[render-pipeline] refund failed — credits NOT returned', {
         userId,
         creditAction,
