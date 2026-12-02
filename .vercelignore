@@ -1,0 +1,10 @@
+# Never upload local env files: Next.js loads .env* at runtime, so local
+# values (e.g. DEV_AUTH_*) would leak into production and trip the
+# production security guard. Production config lives in Vercel env vars.
+.env
+.env.*
+!.env.example
+
+# Local-only artifacts
+.next
+node_modules
