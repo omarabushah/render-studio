@@ -1,0 +1,225 @@
+// RenderX — Auth (Auth.js / NextAuth) + billing (PostgreSQL)
+// Run: npx prisma migrate dev --name init
+//      npx prisma generate
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── NextAuth ────────────────────────────────────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  /// user | support | admin
+  role          String    @default("user")
+  accounts      Account[]
+  sessions      Session[]
+
+  billing             BillingAccount?
+  pendingTransactions PendingTransaction[]
+  payPalOrders        PayPalOrder[]
+  renderHistory       RenderHistory[]
+  dnaPreset           UserDnaPreset?
+  legacyLink          LegacyBillingLink? @relation("LegacyLinkTarget")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+// ─── Billing ─────────────────────────────────────────────────────────────────
+
+model BillingAccount {
+  id     String @id @default(cuid())
+  userId String @unique
+
+  tier               String
+  subscriptionStatus String
+  consumed           Int      @default(0)
+  creditsPoolLimit   Int      @default(0)
+  lastRefillAt       DateTime
+  currentPeriodEnd   DateTime?
+  autoRenew          Boolean  @default(true)
+  cancelledAt        DateTime?
+
+  paymentTransactionId    String?
+  paymentConfirmationCode String?
+  lastRenewalTransactionId String?
+  tranzilaTerminalId       String?
+  tranzilaCardToken        String? @db.Text
+  lastCheckoutSessionId    String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  creditTransactions CreditTransaction[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([paymentTransactionId])
+  @@index([tranzilaTerminalId])
+  @@map("billing_accounts")
+}
+
+model CreditTransaction {
+  id        String   @id @default(cuid())
+  accountId String
+  action    String
+  cost      Int
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  account BillingAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, createdAt])
+  @@map("credit_transactions")
+}
+
+model PendingTransaction {
+  id              String   @id
+  userId          String
+  tier            String
+  sum             Decimal  @db.Decimal(10, 2)
+  thtkBindingHash String?
+  status          String   @default("pending")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@map("pending_transactions")
+}
+
+model ProcessedWebhookEvent {
+  id        String   @id
+  createdAt DateTime @default(now())
+
+  @@map("processed_webhook_events")
+}
+
+/// Audit trail: legacy anonymous UUID → OAuth user after migration
+model LegacyBillingLink {
+  legacyUserId   String   @id
+  linkedToUserId String   @unique
+  linkedAt       DateTime @default(now())
+
+  linkedUser User @relation("LegacyLinkTarget", fields: [linkedToUserId], references: [id], onDelete: Cascade)
+
+  @@map("legacy_billing_links")
+}
+
+/// One row per AI generation — powers the "My Projects" dashboard
+model RenderHistory {
+  id           String   @id @default(cuid())
+  userId       String
+  /// render_hd | render_standard | floor_plan_generate | concept_generate
+  action       String
+  prompt       String   @db.Text
+  style        String
+  roomType     String
+  /// 0–100 slider value at generation time
+  creativity   Int      @default(50)
+  /// match | 1:1 | 4:3 | 16:9 | 4:5
+  aspectRatio  String   @default("match") @map("aspectratio")
+  hd           Boolean  @default(true)
+  /// Replicate prediction id
+  predictionId String?
+  imageUrl     String?  @db.Text
+  creditsCost  Int
+  /// succeeded | failed
+  status       String   @default("succeeded")
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("render_history")
+}
+
+/// PayPal Checkout order — created server-side, captured after buyer approval
+model PayPalOrder {
+  id            String   @id @default(cuid())
+  paypalOrderId String   @unique
+  userId        String
+  tier          String
+  amountUsd     Decimal  @db.Decimal(10, 2)
+  currency      String   @default("USD")
+  status        String   @default("created")
+  captureId     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@map("paypal_orders")
+}
+
+// ─── Project DNA Anchors ──────────────────────────────────────────────────────
+// One preset row per user (Phase 8a). Per-project scoping arrives in Phase 8b
+// when a Project entity is introduced and UserDnaPreset.projectId is added.
+
+model UserDnaPreset {
+  id                     String   @id @default(cuid())
+  userId                 String   @unique
+  defaultMaterialPalette String?  @db.Text
+  defaultLightingStyle   String?
+  defaultCameraAngle     String?
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_dna_presets")
+}

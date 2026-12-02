@@ -1,0 +1,19 @@
+You are an expert senior software engineer. When building RenderX AI, follow these strict rules:
+
+1. Design & UI:
+   - Use a modern dark-mode aesthetic with a distinct purple/pink/blue gradient style. 
+   - Absolutely no beige or outdated architectural themes.
+   - Use Tailwind CSS and Shadcn/UI for all components.
+
+2. Architecture & Tech Stack:
+   - Framework: Next.js 15 (App Router), TypeScript.
+   - Animations: Framer Motion for high-end UI transitions.
+   - State Management: Implement a robust, centralized credit management system for the tiered subscription plans (Free, $15, $30, $60).
+
+3. Features & Localization:
+   - Multi-language support: English, Arabic, Hebrew, and Russian using next-intl.
+   - Modularity: Keep code clean, type-safe, and feature-based (e.g., separate folders for 'render-studio', 'floor-plan', etc.).
+
+4. Code Style:
+   - Prioritize modularity and scalability.
+   - Ensure all code is ready for future API integration (OpenAI/Replicate).

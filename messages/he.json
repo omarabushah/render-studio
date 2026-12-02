@@ -1,0 +1,78 @@
+{
+  "nav": {
+    "renderStudio": "סטודיו רינדור",
+    "floorPlan": "תוכנית קומה",
+    "conceptGenerator": "מחולל קונספטים",
+    "inspirationHub": "מרכז השראה",
+    "myProjects": "הפרויקטים שלי",
+    "pricing": "תמחור"
+  },
+  "credits": {
+    "balance": "קרדיטים",
+    "consumed": "בשימוש",
+    "limit": "מגבלה",
+    "resetIn": "מתאפס בעוד {days} ימים",
+    "insufficient": "קרדיטים לא מספיקים",
+    "upgrade": "שדרג תוכנית",
+    "action": {
+      "render_standard": "רינדור רגיל",
+      "render_hd": "רינדור HD",
+      "floor_plan_generate": "יצירת תוכנית קומה",
+      "floor_plan_edit": "עריכת תוכנית",
+      "concept_generate": "יצירת קונספט",
+      "concept_variation": "וריאציית קונספט",
+      "inspiration_save": "שמירת השראה"
+    }
+  },
+  "tiers": {
+    "free": "חינמי",
+    "starter": "מתחיל",
+    "pro": "מקצועי",
+    "agency": "סוכנות"
+  },
+  "features": {
+    "renderStudio": {
+      "title": "סטודיו רינדור AI",
+      "description": "הפוך פרומפטים לרינדורים אדריכליים פוטוריאליסטיים מרהיבים.",
+      "cta": "התחל לרנדר"
+    },
+    "floorPlan": {
+      "title": "עוזר תוכנית קומה",
+      "description": "צור תוכניות קומה חכמות מדרישות החדרים שלך תוך שניות.",
+      "cta": "צור תוכנית"
+    },
+    "conceptGenerator": {
+      "title": "מחולל קונספטים",
+      "description": "חקור כיוונים עיצוביים עם לוחות קונספט מבוססי AI.",
+      "cta": "צור קונספט"
+    },
+    "inspirationHub": {
+      "title": "מרכז השראה",
+      "description": "השראה אדריכלית נבחרת המונעת על ידי הסגנון היצירתי שלך.",
+      "cta": "גלה"
+    }
+  },
+  "home": {
+    "heroBadge": "מופעל על ידי AI — גרסת בטא",
+    "heroTitleBefore": "עצבו",
+    "heroTitleHighlight": "מרחבים יוצאי דופן",
+    "heroTitleAfter": "עם AI",
+    "heroSubtitle": "הפכו את החזון האדריכלי שלכם לרינדורים פוטוריאליסטיים, תוכניות קומה חכמות ולוחות קונספט מרהיבים — בשניות.",
+    "heroCtaRender": "התחל לרנדר",
+    "heroCtaGallery": "גלו גלריה",
+    "studioTitle": "הסטודיו שלך",
+    "studioCreditHint": "עלות קרדיטים לכל פעולה",
+    "badgePopular": "הכי פופולרי",
+    "badgeNew": "חדש",
+    "creditsLabel": "קרדיטים"
+  },
+  "common": {
+    "loading": "טוען...",
+    "error": "משהו השתבש",
+    "retry": "נסה שוב",
+    "save": "שמור",
+    "cancel": "ביטול",
+    "generate": "צור",
+    "download": "הורד"
+  }
+}

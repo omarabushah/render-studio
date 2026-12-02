@@ -1,0 +1,78 @@
+{
+  "nav": {
+    "renderStudio": "استوديو التصيير",
+    "floorPlan": "مخطط الطابق",
+    "conceptGenerator": "مولّد المفاهيم",
+    "inspirationHub": "مركز الإلهام",
+    "myProjects": "مشاريعي",
+    "pricing": "الأسعار"
+  },
+  "credits": {
+    "balance": "الرصيد",
+    "consumed": "المستخدم",
+    "limit": "الحد الأقصى",
+    "resetIn": "يُعاد الضبط خلال {days} أيام",
+    "insufficient": "رصيد غير كافٍ",
+    "upgrade": "ترقية الخطة",
+    "action": {
+      "render_standard": "تصيير عادي",
+      "render_hd": "تصيير عالي الدقة",
+      "floor_plan_generate": "إنشاء مخطط",
+      "floor_plan_edit": "تعديل المخطط",
+      "concept_generate": "إنشاء مفهوم",
+      "concept_variation": "تنويع المفهوم",
+      "inspiration_save": "حفظ الإلهام"
+    }
+  },
+  "tiers": {
+    "free": "مجاني",
+    "starter": "مبتدئ",
+    "pro": "احترافي",
+    "agency": "وكالة"
+  },
+  "features": {
+    "renderStudio": {
+      "title": "استوديو التصيير الذكي",
+      "description": "حوّل تصميماتك إلى مشاهد معمارية واقعية مذهلة.",
+      "cta": "ابدأ التصيير"
+    },
+    "floorPlan": {
+      "title": "مساعد مخطط الطابق",
+      "description": "أنشئ مخططات ذكية من متطلبات غرفك في ثوانٍ.",
+      "cta": "إنشاء مخطط"
+    },
+    "conceptGenerator": {
+      "title": "مولّد المفاهيم",
+      "description": "استكشف توجهات التصميم بلوحات مفاهيم مدعومة بالذكاء الاصطناعي.",
+      "cta": "توليد مفهوم"
+    },
+    "inspirationHub": {
+      "title": "مركز الإلهام",
+      "description": "إلهام معماري منتقى بأسلوبك الإبداعي.",
+      "cta": "استكشف"
+    }
+  },
+  "home": {
+    "heroBadge": "مدعوم بالذكاء الاصطناعي — نسخة تجريبية",
+    "heroTitleBefore": "صمّم",
+    "heroTitleHighlight": "مساحات استثنائية",
+    "heroTitleAfter": "بالذكاء الاصطناعي",
+    "heroSubtitle": "حوّل رؤيتك المعمارية إلى تصييرات واقعية ومخططات طوابق ذكية ولوحات مفاهيم مذهلة — في ثوانٍ.",
+    "heroCtaRender": "ابدأ التصيير",
+    "heroCtaGallery": "استكشف المعرض",
+    "studioTitle": "استوديوك",
+    "studioCreditHint": "تكلفة الرصيد لكل إجراء",
+    "badgePopular": "الأكثر شعبية",
+    "badgeNew": "جديد",
+    "creditsLabel": "رصيد"
+  },
+  "common": {
+    "loading": "جارٍ التحميل...",
+    "error": "حدث خطأ ما",
+    "retry": "حاول مرة أخرى",
+    "save": "حفظ",
+    "cancel": "إلغاء",
+    "generate": "توليد",
+    "download": "تنزيل"
+  }
+}

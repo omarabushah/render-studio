@@ -1,0 +1,78 @@
+{
+  "nav": {
+    "renderStudio": "Render Studio",
+    "floorPlan": "Floor Plan",
+    "conceptGenerator": "Concept Generator",
+    "inspirationHub": "Inspiration Hub",
+    "myProjects": "My Projects",
+    "pricing": "Pricing"
+  },
+  "credits": {
+    "balance": "Credits",
+    "consumed": "Used",
+    "limit": "Limit",
+    "resetIn": "Resets in {days} days",
+    "insufficient": "Insufficient credits",
+    "upgrade": "Upgrade Plan",
+    "action": {
+      "render_standard": "Standard Render",
+      "render_hd": "HD Render",
+      "floor_plan_generate": "Generate Floor Plan",
+      "floor_plan_edit": "Edit Floor Plan",
+      "concept_generate": "Generate Concept",
+      "concept_variation": "Concept Variation",
+      "inspiration_save": "Save Inspiration"
+    }
+  },
+  "tiers": {
+    "free": "Free",
+    "starter": "Starter",
+    "pro": "Pro",
+    "agency": "Agency"
+  },
+  "features": {
+    "renderStudio": {
+      "title": "AI Render Studio",
+      "description": "Transform your design prompts into stunning photorealistic architectural renders.",
+      "cta": "Start Rendering"
+    },
+    "floorPlan": {
+      "title": "Floor Plan Assistant",
+      "description": "Generate intelligent floor plans from your room requirements instantly.",
+      "cta": "Create Floor Plan"
+    },
+    "conceptGenerator": {
+      "title": "Concept Generator",
+      "description": "Explore design directions with AI-powered concept boards.",
+      "cta": "Generate Concept"
+    },
+    "inspirationHub": {
+      "title": "Inspiration Hub",
+      "description": "Curated architectural inspiration powered by your creative style.",
+      "cta": "Explore"
+    }
+  },
+  "home": {
+    "heroBadge": "Powered by AI — Now in Beta",
+    "heroTitleBefore": "Design",
+    "heroTitleHighlight": "Extraordinary",
+    "heroTitleAfter": "Spaces with AI",
+    "heroSubtitle": "Transform your architectural vision into photorealistic renders, intelligent floor plans, and stunning concept boards — in seconds.",
+    "heroCtaRender": "Start Rendering",
+    "heroCtaGallery": "Explore Gallery",
+    "studioTitle": "Your Studio",
+    "studioCreditHint": "Credit cost shown per action",
+    "badgePopular": "Most Popular",
+    "badgeNew": "New",
+    "creditsLabel": "credits"
+  },
+  "common": {
+    "loading": "Loading...",
+    "error": "Something went wrong",
+    "retry": "Try again",
+    "save": "Save",
+    "cancel": "Cancel",
+    "generate": "Generate",
+    "download": "Download"
+  }
+}
